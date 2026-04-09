@@ -13,6 +13,9 @@ from djangocms_attributes_field.fields import AttributesField
 from easy_thumbnails.files import get_thumbnailer
 from filer.fields.image import FilerImageField
 from filer.models import ThumbnailOption
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
+from .backend_registry import get_backend 
 
 
 # add setting for picture alignment, renders a class or inline styles
@@ -80,6 +83,11 @@ class AbstractPicture(CMSPlugin):
         on_delete=models.SET_NULL,
         related_name='+',
     )
+
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, null=True, blank=True)
+    object_id = models.PositiveIntegerField(null=True, blank=True)
+    image_object = GenericForeignKey('content_type', 'object_id')
+
     external_picture = models.URLField(
         verbose_name=_('External image'),
         blank=True,
@@ -234,6 +242,12 @@ class AbstractPicture(CMSPlugin):
         # the reference from the instance to the new plugin.
         self.picture = oldinstance.picture
 
+    # helper function to return the generic picture object/fallback to filer
+    def get_image_object(self):
+        if self.image_object:
+            return self.image_object
+        return self.picture
+
     def get_size(self, width=None, height=None):
         crop = self.use_crop
         upscale = self.use_upscale
@@ -371,12 +385,27 @@ class AbstractPicture(CMSPlugin):
         # please open a ticket if you disagree for an open discussion
         if self.external_picture:
             return self.external_picture
+        
+        image = self.get_image_object()
+
+        if not image:
+            return ''
+        
+        # try backend first
+        backend = get_backend(image)
+        if backend:
+            try:
+                return backend.get_src(image)
+            except Exception:
+                pass # so, fallback to legacy logic
+
+        # legacy logic applies only to filer-backed images:    
         # picture can be empty, for example when the image is removed from filer
         # in this case we want to return an empty string to avoid #69
-        elif not self.picture:
+        if not self.picture:
             return ''
         # return the original, unmodified picture
-        elif self.use_no_cropping:
+        if self.use_no_cropping:
             return self.picture.url
 
         picture_options = self.get_size(
