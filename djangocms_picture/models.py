@@ -16,6 +16,7 @@ from filer.models import ThumbnailOption
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from .backend_registry import get_backend 
+from .fields import GenericMediaReference
 
 
 # add setting for picture alignment, renders a class or inline styles
@@ -85,8 +86,14 @@ class AbstractPicture(CMSPlugin):
     )
 
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, null=True, blank=True)
-    object_id = models.PositiveIntegerField(null=True, blank=True)
-    image_object = GenericForeignKey('content_type', 'object_id')
+    object_id = models.TextField(null=True, blank=True)
+    properties = models.JSONField(default=dict)
+    # image_object = GenericForeignKey('content_type', 'object_id')
+    image = GenericMediaReference(
+        ct_field='content_type',
+        fk_field='object_id',
+        properties_field='properties'
+    )
 
     external_picture = models.URLField(
         verbose_name=_('External image'),
@@ -94,7 +101,7 @@ class AbstractPicture(CMSPlugin):
         null=True,
         max_length=255,
         help_text=_(
-            'If provided, overrides the embedded image. '
+            'If provided, overrides the embedded image.  '
             'Certain options such as cropping are not applicable to external images.'
         )
     )
@@ -244,8 +251,8 @@ class AbstractPicture(CMSPlugin):
 
     # helper function to return the generic picture object/fallback to filer
     def get_image_object(self):
-        if self.image_object:
-            return self.image_object
+        if self.image:
+            return self.image.object
         return self.picture
 
     def get_size(self, width=None, height=None):
@@ -381,25 +388,29 @@ class AbstractPicture(CMSPlugin):
 
     @property
     def img_src(self):
+        # new backend system first
+        if self.image:
+            # properties override (e.g. external URL stored in JSON)
+            url = self.image.get("url")
+            if url:
+                return url
+
+            # backend resolution
+            if self.image and self.image.object:
+                backend = get_backend(self.image.object)
+            if backend:
+                try:
+                    return backend.get_src(self.image.object, properties=self.image.properties)
+                except Exception:
+                    pass # so, fallback to legacy logic
+
+        # fallback to legacy external
         # we want the external picture to take priority by design
         # please open a ticket if you disagree for an open discussion
         if self.external_picture:
-            return self.external_picture
-        
-        image = self.get_image_object()
+            return self.external_picture    
 
-        if not image:
-            return ''
-        
-        # try backend first
-        backend = get_backend(image)
-        if backend:
-            try:
-                return backend.get_src(image)
-            except Exception:
-                pass # so, fallback to legacy logic
-
-        # legacy logic applies only to filer-backed images:    
+        # fallback to filer legacy:    
         # picture can be empty, for example when the image is removed from filer
         # in this case we want to return an empty string to avoid #69
         if not self.picture:
