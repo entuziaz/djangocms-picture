@@ -86,7 +86,7 @@ class AbstractPicture(CMSPlugin):
     )
 
     content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE, null=True, blank=True)
-    object_id = models.TextField(null=True, blank=True)
+    object_id = models.CharField(max_length=64, null=True, blank=True)
     properties = models.JSONField(default=dict)
     # image_object = GenericForeignKey('content_type', 'object_id')
     image = GenericMediaReference(

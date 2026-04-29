@@ -2,9 +2,9 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 
 
 class GenericMediaObject:
-    def __init__(self, obj, properties):
+    def __init__(self, obj, properties=None):
         self.object = obj 
-        self.properties = properties or {}
+        self.properties = properties or {} # Media object doesn't have to have properties
 
     def get(self, key, default=None):
         return self.properties.get(key, default)
