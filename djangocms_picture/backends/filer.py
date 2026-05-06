@@ -11,11 +11,14 @@ class FilerImageBackend(BaseMediaBackend):
             return False
         return isinstance(media_object.object, FilerImage)
     
-    def get_src(self, obj, **kwargs):
-        return obj.url
+    def get_src(self, media_object):
+        return media_object.object.url
     
-    def get_width(self, obj):
-        return obj.width
     
-    def get_height(self, obj):
-        return obj.height 
+    def get_dimensions(self, media_object):
+        image = media_object.object
+
+        return (
+            image.width,
+            image.height,
+        )
