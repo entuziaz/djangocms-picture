@@ -390,20 +390,14 @@ class AbstractPicture(CMSPlugin):
     def img_src(self):
         # new backend system first
         if self.image:
-            # properties override (e.g. external URL stored in JSON)
-            url = self.image.get("url")
-            if url:
-                return url
+            backend = get_backend(self.image)
 
-            # backend resolution
-            if self.image and self.image.object:
-                backend = get_backend(self.image.object)
             if backend:
                 try:
-                    return backend.get_src(self.image.object, properties=self.image.properties)
+                    return backend.get_src(self.image)
                 except Exception:
-                    pass # so, fallback to legacy logic
-
+                    pass # fallback to legacy logic
+    
         # fallback to legacy external
         # we want the external picture to take priority by design
         # please open a ticket if you disagree for an open discussion
