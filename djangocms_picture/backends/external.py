@@ -1,4 +1,4 @@
-from ..backends import BaseMediaBackend
+from .base import BaseMediaBackend
 
 
 class ExternalImageBackend(BaseMediaBackend):
@@ -16,7 +16,6 @@ class ExternalImageBackend(BaseMediaBackend):
 
     def get_src(self, media_object):
         return media_object.get("url", "")
-
     def get_dimensions(self, media_object):
         width = media_object.get("width")
         height = media_object.get("height")

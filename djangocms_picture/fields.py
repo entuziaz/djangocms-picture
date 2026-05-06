@@ -10,7 +10,7 @@ class GenericMediaObject:
         return self.properties.get(key, default)
     
     def __bool__(self):
-        return self.object is not None
+        return bool(self.object or self.properties)
 
 class GenericMediaReference:
     def __init__(self, ct_field='content_type', fk_field='object_id', properties_field='properties'):
